@@ -1,47 +1,72 @@
-import { PokemonResumo } from '../models/Pokemon.js';
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
+import { PokemonResumo } from '../models/Pokemon';
 
-export class CatalogoPokemon {
-  private pokemons: PokemonResumo[] = [];
+// Compatibilidade de __dirname para ES Modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-  adicionar(pokemon: PokemonResumo): void {
-    // Usa o .some() para evitar Pokémon duplicado
-    const jaExiste = this.pokemons.some((item) => item.id === pokemon.id);
+export class BoxService {
+  private caminhoArquivo: string;
+
+  constructor() {
+    // Define o caminho para src/data/pokedex.json
+    this.caminhoArquivo = path.resolve(__dirname, '../data/pokedex.json');
+    this.inicializarBanco();
+  }
+
+  private inicializarBanco(): void {
+    if (!fs.existsSync(this.caminhoArquivo)) {
+      const pasta = path.dirname(this.caminhoArquivo);
+      if (!fs.existsSync(pasta)) {
+        fs.mkdirSync(pasta, { recursive: true });
+      }
+      fs.writeFileSync(this.caminhoArquivo, JSON.stringify([], null, 2), 'utf-8');
+    }
+  }
+
+  public listar(): PokemonResumo[] {
+    try {
+      const dados = fs.readFileSync(this.caminhoArquivo, 'utf-8');
+      return JSON.parse(dados) as PokemonResumo[];
+    } catch (erro) {
+      console.error('[ERRO] Falha ao ler banco de dados JSON:', erro);
+      return [];
+    }
+  }
+
+  private salvar(pokemons: PokemonResumo[]): void {
+    try {
+      fs.writeFileSync(this.caminhoArquivo, JSON.stringify(pokemons, null, 2), 'utf-8');
+    } catch (erro) {
+      console.error('[ERRO] Falha ao salvar no banco de dados JSON:', erro);
+    }
+  }
+
+  public adicionar(pokemon: PokemonResumo): boolean {
+    const pokemons = this.listar();
+    const jaExiste = pokemons.some((p) => p.id === pokemon.id);
 
     if (jaExiste) {
-      console.log(`[AVISO] ${pokemon.nome} já está no catálogo.`);
-      return;
+      return false;
     }
 
-    this.pokemons.push(pokemon);
-    console.log(`[OK] ${pokemon.nome} adicionado ao catálogo.`);
+    pokemons.push(pokemon);
+    this.salvar(pokemons);
+    return true;
   }
 
-  listar(): void {
-    if (this.pokemons.length === 0) {
-      console.log('[AVISO] Catálogo vazio.');
-      return;
+  public remover(id: number): boolean {
+    const pokemons = this.listar();
+    const tamanhoOriginal = pokemons.length;
+    const filtrados = pokemons.filter((p) => p.id !== id);
+
+    if (filtrados.length === tamanhoOriginal) {
+      return false;
     }
 
-    console.log('\n--- Catálogo Atual ---');
-    // Usa o .forEach() para exibir item
-    this.pokemons.forEach((pokemon) => {
-      console.log(
-        `#${pokemon.id} - ${pokemon.nome} | Tipos: ${pokemon.tipos.join(', ')} | Altura: ${pokemon.altura} | Peso: ${pokemon.peso}`
-      );
-    });
-    console.log('----------------------\n');
-  }
-
-  remover(id: number): void {
-    const existe = this.pokemons.some((pokemon) => pokemon.id === id);
-
-    if (!existe) {
-      console.log('[AVISO] Nenhum Pokémon encontrado com esse ID.');
-      return;
-    }
-
-    // Usa o .filter() para remover o Pokémon
-    this.pokemons = this.pokemons.filter((pokemon) => pokemon.id !== id);
-    console.log('[OK] Pokémon removido do catálogo.');
+    this.salvar(filtrados);
+    return true;
   }
 }
