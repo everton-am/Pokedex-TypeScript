@@ -1,38 +1,73 @@
-import { PokeApiService } from './services/PokeApiService.js';
-import { CatalogoPokemon } from './services/BoxService.js';
+import * as readline from 'readline';
+import { PokemonController } from './controllers/PokemonController';
 
-async function main() {
-  console.log('=== Iniciando Pokédex TypeScript Lite ===\n');
+const controller = new PokemonController();
 
-  const apiService = new PokeApiService();
-  const catalogo = new CatalogoPokemon();
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout,
+});
 
-  // 1. Busca e adiciona Pokemons validos
-  console.log('--- Buscando Pokémons Válidos ---');
-  const pikachu = await apiService.buscarPokemon('pikachu');
-  if (pikachu) catalogo.adicionar(pikachu);
-
-  const charmander = await apiService.buscarPokemon('charmander');
-  if (charmander) catalogo.adicionar(charmander);
-
-  // 2. Teste de Duplicidade
-  console.log('\n--- Testando Validação de Duplicidade ---');
-  const pikachuDuplicado = await apiService.buscarPokemon('pikachu');
-  if (pikachuDuplicado) catalogo.adicionar(pikachuDuplicado);
-
-  // 3. Teste de Busca Inválida
-  console.log('\n--- Testando Busca Inválida ---');
-  await apiService.buscarPokemon('pokemon-inexistente');
-
-  // 4. Listar catalogo
-  catalogo.listar();
-
-  // 5. Remover Pokémon
-  console.log('--- Testando Remoção (ID 25 - Pikachu) ---');
-  catalogo.remover(25);
-
-  // 6. Lista catalogo novamente para confirmar remoção
-  catalogo.listar();
+function perguntar(query: string): Promise<string> {
+  return new Promise((resolve) => rl.question(query, resolve));
 }
 
-main();
+async function menu(): Promise<void> {
+  let rodando = true;
+
+  while (rodando) {
+    console.log('\n========================================');
+    console.log('       POKÉDEX TYPESCRIPT LITE - CLI    ');
+    console.log('========================================');
+    console.log('1. Capturar Pokémon (Buscar na API e Salvar)');
+    console.log('2. Listar Catálogo Salvo (Banco JSON)');
+    console.log('3. Remover Pokémon por ID');
+    console.log('0. Sair');
+    console.log('========================================');
+
+    const opcao = await perguntar('Escolha uma opção: ');
+
+    switch (opcao.trim()) {
+      case '1': {
+        const termo = await perguntar('Digite o nome ou ID do Pokémon: ');
+        if (termo.trim()) {
+          await controller.capturarEGuardar(termo.trim().toLowerCase());
+        } else {
+          console.log('⚠️ Digitação inválida.');
+        }
+        break;
+      }
+
+      case '2': {
+        controller.listarCatologo();
+        break;
+      }
+
+      case '3': {
+        const idStr = await perguntar('Digite o ID do Pokémon para remover: ');
+        const id = parseInt(idStr.trim(), 10);
+
+        if (!isNaN(id)) {
+          controller.removerDoCatalogo(id);
+        } else {
+          console.log('⚠️ Por favor, digite um número de ID válido.');
+        }
+        break;
+      }
+
+      case '0': {
+        console.log('\n Encerrando a Pokédex... Até logo!');
+        rodando = false;
+        rl.close();
+        break;
+      }
+
+      default: {
+        console.log('❌ Opção inválida! Escolha um número de 0 a 3.');
+        break;
+      }
+    }
+  }
+}
+
+menu();
